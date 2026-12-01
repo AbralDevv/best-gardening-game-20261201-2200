@@ -1,0 +1,6 @@
+[
+  { "name": "1-cover-spring-tending.jpg", "query": "?shot=cover" },
+  { "name": "2-highsun-growth-harvest.jpg", "query": "?shot=growth" },
+  { "name": "3-amberfall-dayend-carryover.jpg", "query": "?shot=dayend" },
+  { "name": "4-frostwatch-yearend-summary.jpg", "query": "?shot=yearend" }
+]
