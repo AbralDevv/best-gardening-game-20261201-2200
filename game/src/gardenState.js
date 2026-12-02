@@ -1,37 +1,11 @@
 // Core simulation state for Emberbrook Allotments (12 crops, 20 beds, 12 feats):
 // Planting, watering, harvesting, compost/mulch, companion synergy (+25%), named
-// village orders, market selling, seasonal fairs, day-end carry-over, and grading.
+// village orders, market selling, seasonal fairs, day-end carry-over, Vista camera & grading.
 
-import {
-  CROP_CATALOG,
-  CROP_ORDER,
-  SEED_FILTERS,
-  getCropById,
-  getCropMarketPrice,
-  getGrowthStage,
-  isCropInSeason,
-} from './crops.js';
-import {
-  DAYS_PER_SEASON,
-  SEASONS,
-  TOTAL_DAYS,
-  getSeasonForDay,
-  getWeatherForDay,
-} from './seasons.js';
-import {
-  GRID_COLS,
-  advanceSoilOvernight,
-  applyCompostToBed,
-  createGardenBeds,
-  getBedCompanionSynergy,
-  waterBed,
-} from './soil.js';
-import {
-  canFillOrder,
-  computeOrderGold,
-  consumeCropsForOrder,
-  createSeasonOrders,
-} from './orders.js';
+import { CROP_CATALOG, CROP_ORDER, SEED_FILTERS, getCropById, getCropMarketPrice, getGrowthStage, isCropInSeason } from './crops.js';
+import { DAYS_PER_SEASON, TOTAL_DAYS, getSeasonForDay, getWeatherForDay } from './seasons.js';
+import { GRID_COLS, advanceSoilOvernight, applyCompostToBed, createGardenBeds, getBedCompanionSynergy, waterBed } from './soil.js';
+import { canFillOrder, computeOrderGold, consumeCropsForOrder, createSeasonOrders } from './orders.js';
 
 export const BASE_CISTERN_WATER = 8;
 export const COMPOST_COST = 9;
@@ -51,22 +25,19 @@ export const FEAT_DEFS = [
   { id: 'year_steward', name: 'Full-Year Steward', desc: 'Complete all 4 seasons (28 days) at Emberbrook' },
 ];
 
-export const BED_GEOMETRY = {
-  startX: 118,
-  startY: 168,
-  width: 144,
-  height: 92,
-  gapX: 12,
-  pathGapX: 32,
-  pathAfterCol: 2,
-  gapY: 14,
-  cols: GRID_COLS,
-  rows: 4,
-};
+export const BED_GEOMETRY = { startX: 114, startY: 164, width: 152, height: 98, gapX: 12, pathGapX: 32, pathAfterCol: 2, gapY: 14, cols: GRID_COLS, rows: 4 };
+
+export function getCameraTransform(state) {
+  return state?.vistaMode ? { zoom: 1.35, camX: 98, camY: 42 } : { zoom: 1, camX: 0, camY: 0 };
+}
+
+export function screenToWorld(px, py, state) {
+  const { zoom, camX, camY } = getCameraTransform(state);
+  return { x: px / zoom + camX, y: py / zoom + camY };
+}
 
 export function getBedBounds(bedIndex) {
-  const col = bedIndex % BED_GEOMETRY.cols;
-  const row = Math.floor(bedIndex / BED_GEOMETRY.cols);
+  const col = bedIndex % BED_GEOMETRY.cols, row = Math.floor(bedIndex / BED_GEOMETRY.cols);
   const extraPath = col > BED_GEOMETRY.pathAfterCol ? BED_GEOMETRY.pathGapX - BED_GEOMETRY.gapX : 0;
   return {
     x: BED_GEOMETRY.startX + col * (BED_GEOMETRY.width + BED_GEOMETRY.gapX) + extraPath,
@@ -82,17 +53,14 @@ export function getBedScreenCenter(bedIndex) {
 }
 
 function createEmptyHarvestMap() {
-  const map = {};
-  for (const id of CROP_ORDER) {
-    map[id] = { normal: 0, prize: 0 };
-  }
-  return map;
+  return Object.fromEntries(CROP_ORDER.map((id) => [id, { normal: 0, prize: 0 }]));
 }
 
 export function createGardenState(options = {}) {
-  const beds = createGardenBeds();
   return {
     mode: options.startPlaying ? 'playing' : 'title',
+    vistaMode: Boolean(options.vistaMode),
+    heroBedIndex: 3,
     day: 1,
     gold: 56,
     totalGoldEarned: 0,
@@ -106,21 +74,8 @@ export function createGardenState(options = {}) {
     seedFilter: 'pg1',
     selectedBed: 7,
     hoveredBed: -1,
-    beds,
-    seeds: {
-      radish: 4,
-      spinach: 3,
-      leek: 2,
-      basil: 2,
-      snappea: 2,
-      marigold: 2,
-      tomato: 2,
-      berry: 2,
-      aubergine: 1,
-      sunflower: 1,
-      squash: 1,
-      orchid: 0,
-    },
+    beds: createGardenBeds(),
+    seeds: { radish: 4, spinach: 3, leek: 2, basil: 2, snappea: 2, marigold: 2, tomato: 2, berry: 2, aubergine: 1, sunflower: 1, squash: 1, orchid: 0 },
     harvest: createEmptyHarvestMap(),
     harvestedSpecies: new Set(),
     orders: createSeasonOrders('thaw'),
@@ -139,19 +94,10 @@ export function createGardenState(options = {}) {
     seasonHistory: [],
     endReason: '',
     isVictory: false,
-    gardener: {
-      x: 420,
-      y: 310,
-      targetX: 420,
-      targetY: 310,
-      facing: 1,
-      pourTimer: 0,
-      actionTimer: 0,
-      actionKind: 'idle',
-    },
+    gardener: { x: 420, y: 310, targetX: 420, targetY: 310, facing: 1, pourTimer: 0, actionTimer: 0, actionKind: 'idle' },
     particles: [],
     floatingTexts: [],
-    toast: { text: 'Sow [1-6], Tab seed pages, Water [W], Shears [H], Compost [C], End Day [Space]', timer: 4.5 },
+    toast: { text: 'Sow [1-6], Tab pages, Water [W], Shears [H], Compost [C], Vista [V], End Day [Space]', timer: 4.5 },
     time: 0,
     dayTransition: 0,
     soundMuted: false,
@@ -174,46 +120,27 @@ export function pushToast(state, text, duration = 3.2) {
   state.toast = { text, timer: duration };
 }
 
-export function spawnFloatingText(state, x, y, text, color = '#2b1b14', bg = '#faf3e3') {
-  state.floatingTexts.push({
-    x,
-    y,
-    vy: -34,
-    text,
-    color,
-    bg,
-    life: 1.4,
-    maxLife: 1.4,
-  });
+export function spawnFloatingText(state, x, y, text, color = '#241710', bg = '#f7efdc') {
+  state.floatingTexts.push({ x, y, vy: -34, text, color, bg, life: 1.4, maxLife: 1.4 });
 }
 
-export function spawnParticles(state, x, y, kind, count = 12, color = '#5ec4db') {
+export function spawnParticles(state, x, y, kind, count = 12, color = '#5cd4e3') {
   for (let i = 0; i < count; i++) {
     const angle = (Math.PI * 2 * i) / count + ((i * 37) % 10) * 0.05;
     const speed = 35 + ((i * 53) % 75);
     state.particles.push({
-      x,
-      y,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (kind === 'water' ? 28 : 42),
-      gravity: kind === 'water' ? 190 : 140,
-      size: kind === 'water' ? 4 + (i % 3) : 5 + (i % 4),
-      color,
-      kind,
-      life: 0.55 + (i % 4) * 0.1,
-      maxLife: 0.85,
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (kind === 'water' ? 28 : 42),
+      gravity: kind === 'water' ? 190 : 140, size: kind === 'water' ? 4 + (i % 3) : 5 + (i % 4),
+      color, kind, life: 0.55 + (i % 4) * 0.1, maxLife: 0.85,
     });
   }
 }
 
 export function moveGardenerToBed(state, bedIndex, instant = false) {
-  const c = getBedScreenCenter(bedIndex);
-  const col = bedIndex % BED_GEOMETRY.cols;
+  const c = getBedScreenCenter(bedIndex), col = bedIndex % BED_GEOMETRY.cols;
   const sideOffset = col === 3 ? -78 : col === 0 ? 74 : -76;
-  const tx = c.x + sideOffset;
-  const ty = c.y - 6;
-  state.gardener.targetX = Math.max(122, Math.min(896, tx));
-  state.gardener.targetY = Math.max(170, Math.min(578, ty));
+  state.gardener.targetX = Math.max(118, Math.min(936, c.x + sideOffset));
+  state.gardener.targetY = Math.max(166, Math.min(584, c.y - 6));
   state.gardener.facing = c.x >= state.gardener.targetX ? 1 : -1;
   if (instant) {
     state.gardener.x = state.gardener.targetX;
@@ -223,95 +150,53 @@ export function moveGardenerToBed(state, bedIndex, instant = false) {
 
 export function cycleSeedFilter(state, step = 1) {
   const idx = SEED_FILTERS.findIndex((f) => f.id === state.seedFilter);
-  const next = (idx + step + SEED_FILTERS.length) % SEED_FILTERS.length;
-  state.seedFilter = SEED_FILTERS[next].id;
+  state.seedFilter = SEED_FILTERS[(idx + step + SEED_FILTERS.length) % SEED_FILTERS.length].id;
   return state.seedFilter;
 }
 
 export function plantSeedInBed(state, bedIndex, seedId = state.selectedSeedId) {
-  const bed = state.beds[bedIndex];
-  const crop = getCropById(seedId);
+  const bed = state.beds[bedIndex], crop = getCropById(seedId);
   if (!bed || !crop) return { ok: false, reason: 'invalid' };
-
-  if (bed.cropId && !bed.wilted) {
-    pushToast(state, 'Bed already planted — harvest or choose an open bed.');
-    return { ok: false, reason: 'occupied' };
-  }
-  if (bed.wilted) {
-    pushToast(state, 'Clear wilted stalks first with Shears [H].');
-    return { ok: false, reason: 'wilted' };
-  }
+  if (bed.cropId && !bed.wilted) { pushToast(state, 'Bed already planted — harvest or choose an open bed.'); return { ok: false, reason: 'occupied' }; }
+  if (bed.wilted) { pushToast(state, 'Clear wilted stalks first with Shears [H].'); return { ok: false, reason: 'wilted' }; }
   if ((state.seeds[seedId] ?? 0) <= 0) {
-    if (state.gold >= crop.seedCost) {
-      state.gold -= crop.seedCost;
-      state.seeds[seedId] = (state.seeds[seedId] ?? 0) + 1;
-    } else {
-      pushToast(state, `Out of ${crop.shortName} seeds (need ${crop.seedCost}g).`);
-      return { ok: false, reason: 'no_seeds' };
-    }
+    if (state.gold >= crop.seedCost) { state.gold -= crop.seedCost; state.seeds[seedId] = (state.seeds[seedId] ?? 0) + 1; }
+    else { pushToast(state, `Out of ${crop.shortName} seeds (need ${crop.seedCost}g).`); return { ok: false, reason: 'no_seeds' }; }
   }
-
   const { season } = getSeasonForDay(state.day);
   state.seeds[seedId] -= 1;
-  bed.cropId = seedId;
-  bed.daysGrown = 0;
-  bed.stage = 0;
-  bed.harvestsTaken = 0;
-  bed.dryStreak = 0;
-  bed.wilted = false;
-  bed.plantedSeason = season.id;
-  bed.animPop = 1;
-
+  Object.assign(bed, { cropId: seedId, daysGrown: 0, stage: 0, harvestsTaken: 0, dryStreak: 0, wilted: false, plantedSeason: season.id, animPop: 1 });
   moveGardenerToBed(state, bedIndex);
-  state.gardener.actionTimer = 0.45;
-  state.gardener.actionKind = 'seed';
-
+  state.gardener.actionTimer = 0.45; state.gardener.actionKind = 'seed';
   const pos = getBedScreenCenter(bedIndex);
   spawnParticles(state, pos.x, pos.y, 'soil', 10, '#6e472c');
-  const note = crop.companionAura ? `Planted ${crop.shortName} (${crop.companionAura.label})` : `Planted ${crop.shortName}`;
-  spawnFloatingText(state, pos.x, pos.y - 24, note, '#2b1b14', '#f7edd2');
+  spawnFloatingText(state, pos.x, pos.y - 24, crop.companionAura ? `Planted ${crop.shortName} (${crop.companionAura.label})` : `Planted ${crop.shortName}`, '#241710', '#f7efdc');
   return { ok: true, crop };
 }
 
 export function waterSelectedBed(state, bedIndex) {
   const bed = state.beds[bedIndex];
   if (!bed) return { ok: false, reason: 'invalid' };
-  if (state.waterLeft <= 0) {
-    pushToast(state, 'Watering can empty! Refill at Canal Fountain [F] or End Day [Space].');
-    return { ok: false, reason: 'no_water' };
-  }
-  if (bed.moisture >= 98) {
-    pushToast(state, 'Soil is already soaked — save water for drier beds!');
-    return { ok: false, reason: 'soaked' };
-  }
-
+  if (state.waterLeft <= 0) { pushToast(state, 'Watering can empty! Refill at Canal Fountain [F] or End Day [Space].'); return { ok: false, reason: 'no_water' }; }
+  if (bed.moisture >= 98) { pushToast(state, 'Soil is already soaked — save water for drier beds!'); return { ok: false, reason: 'soaked' }; }
   state.waterLeft -= 1;
   const res = waterBed(bed, 54);
   moveGardenerToBed(state, bedIndex);
-  state.gardener.pourTimer = 0.72;
-  state.gardener.actionTimer = 0.65;
-  state.gardener.actionKind = 'water';
-
+  state.gardener.pourTimer = 0.72; state.gardener.actionTimer = 0.65; state.gardener.actionKind = 'water';
   const pos = getBedScreenCenter(bedIndex);
-  spawnParticles(state, pos.x, pos.y - 4, 'water', 14, '#36c9e8');
-  spawnFloatingText(state, pos.x, pos.y - 26, `+${res.gained}% Water`, '#0f566e', '#e3f9ff');
+  spawnParticles(state, pos.x, pos.y - 4, 'water', 16, '#48c9d9');
+  spawnFloatingText(state, pos.x, pos.y - 26, `+${res.gained}% Water`, '#164d47', '#f7efdc');
   return { ok: true, ...res };
 }
 
 export function refillCanFromCistern(state) {
-  if (state.waterLeft >= state.waterMax) {
-    pushToast(state, 'Copper watering can is already full.');
-    return { ok: false, reason: 'full' };
-  }
-  if (state.cisternRefillsLeft <= 0) {
-    pushToast(state, 'Fountain cistern dry for today — tomorrow morning refills it.');
-    return { ok: false, reason: 'empty_cistern' };
-  }
+  if (state.waterLeft >= state.waterMax) { pushToast(state, 'Copper watering can is already full.'); return { ok: false, reason: 'full' }; }
+  if (state.cisternRefillsLeft <= 0) { pushToast(state, 'Fountain cistern dry for today — tomorrow morning refills it.'); return { ok: false, reason: 'empty_cistern' }; }
   state.cisternRefillsLeft -= 1;
   const added = Math.min(4, state.waterMax - state.waterLeft);
   state.waterLeft += added;
-  spawnParticles(state, 590, 128, 'water', 16, '#38c7e8');
-  spawnFloatingText(state, 590, 114, `Fountain +${added} Water`, '#0f566e', '#e3f9ff');
+  spawnParticles(state, 610, 128, 'water', 16, '#48c9d9');
+  spawnFloatingText(state, 610, 114, `Fountain +${added} Water`, '#164d47', '#f7efdc');
   pushToast(state, `Refilled +${added} water from Emberbrook Fountain.`);
   return { ok: true, added };
 }
@@ -320,42 +205,28 @@ export function compostSelectedBed(state, bedIndex) {
   const bed = state.beds[bedIndex];
   if (!bed) return { ok: false, reason: 'invalid' };
   if (state.compostCount <= 0) {
-    if (state.gold >= COMPOST_COST) {
-      state.gold -= COMPOST_COST;
-      state.compostCount += 1;
-    } else {
-      pushToast(state, `No compost left (buy for ${COMPOST_COST}g or prune wilted stalks).`);
-      return { ok: false, reason: 'no_compost' };
-    }
+    if (state.gold >= COMPOST_COST) { state.gold -= COMPOST_COST; state.compostCount += 1; }
+    else { pushToast(state, `No compost left (buy for ${COMPOST_COST}g or prune wilted stalks).`); return { ok: false, reason: 'no_compost' }; }
   }
   state.compostCount -= 1;
   const res = applyCompostToBed(bed);
   moveGardenerToBed(state, bedIndex);
-  state.gardener.actionTimer = 0.5;
-  state.gardener.actionKind = 'compost';
-
+  state.gardener.actionTimer = 0.5; state.gardener.actionKind = 'compost';
   const pos = getBedScreenCenter(bedIndex);
   spawnParticles(state, pos.x, pos.y, 'compost', 12, '#9c7524');
-  spawnFloatingText(state, pos.x, pos.y - 26, 'Mulched · +34% Tilth', '#4d3a10', '#fff2c4');
+  spawnFloatingText(state, pos.x, pos.y - 26, 'Mulched · +34% Tilth', '#4d3a10', '#faedc0');
   return { ok: true, ...res };
 }
 
 export function harvestBed(state, bedIndex) {
   const bed = state.beds[bedIndex];
   if (!bed || !bed.cropId) return { ok: false, reason: 'empty' };
-
   const pos = getBedScreenCenter(bedIndex);
   moveGardenerToBed(state, bedIndex);
-  state.gardener.actionTimer = 0.48;
-  state.gardener.actionKind = 'harvest';
+  state.gardener.actionTimer = 0.48; state.gardener.actionKind = 'harvest';
 
   if (bed.wilted) {
-    bed.cropId = null;
-    bed.daysGrown = 0;
-    bed.stage = 0;
-    bed.wilted = false;
-    bed.dryStreak = 0;
-    bed.mulched = false;
+    Object.assign(bed, { cropId: null, daysGrown: 0, stage: 0, wilted: false, dryStreak: 0, mulched: false });
     state.compostCount += 1;
     spawnParticles(state, pos.x, pos.y, 'soil', 10, '#806947');
     spawnFloatingText(state, pos.x, pos.y - 24, 'Pruned -> +1 Compost', '#5a4320', '#f4ead2');
@@ -364,8 +235,7 @@ export function harvestBed(state, bedIndex) {
 
   const crop = getCropById(bed.cropId);
   if (!crop || bed.stage < 4) {
-    const left = crop ? Math.max(1, crop.daysToMature - bed.daysGrown) : 1;
-    pushToast(state, `${crop ? crop.name : 'Crop'} needs ${left} more watered day(s).`);
+    pushToast(state, `${crop ? crop.name : 'Crop'} needs ${crop ? Math.max(1, crop.daysToMature - bed.daysGrown) : 1} more watered day(s).`);
     return { ok: false, reason: 'unripe' };
   }
 
@@ -374,20 +244,10 @@ export function harvestBed(state, bedIndex) {
   const isPrize = bed.tilth >= 75 || synergy.bonusPct > 0;
   const value = getCropMarketPrice(crop.id, season.id, bed.tilth >= 75, synergy.bonusPct);
   const bucket = state.harvest[crop.id];
-  if (isPrize) {
-    bucket.prize += 1;
-    state.prizeHarvests += 1;
-  } else {
-    bucket.normal += 1;
-  }
+  if (isPrize) { bucket.prize += 1; state.prizeHarvests += 1; } else bucket.normal += 1;
 
-  state.totalHarvests += 1;
-  state.harvestCombo += 1;
-  state.harvestedSpecies.add(crop.id);
-  if (synergy.bonusPct > 0) {
-    state.synergyHarvests += 1;
-    unlockFeat(state, 'companion_synergy');
-  }
+  state.totalHarvests += 1; state.harvestCombo += 1; state.harvestedSpecies.add(crop.id);
+  if (synergy.bonusPct > 0) { state.synergyHarvests += 1; unlockFeat(state, 'companion_synergy'); }
   state.score += value + (isPrize ? 24 : 10) + Math.min(30, state.harvestCombo * 4);
 
   const fairReq = season.contract.requirements[crop.id] ?? 0;
@@ -398,78 +258,53 @@ export function harvestBed(state, bedIndex) {
 
   unlockFeat(state, 'first_harvest');
   if (bed.tilth >= 75) unlockFeat(state, 'prize_crop');
-  if (bed.plantedSeason && bed.plantedSeason !== season.id && isCropInSeason(crop.id, season.id)) {
-    unlockFeat(state, 'cross_season');
-  }
-  if (state.harvestedSpecies.size >= CROP_ORDER.length) {
-    unlockFeat(state, 'twelve_species');
-  }
+  if (bed.plantedSeason && bed.plantedSeason !== season.id && isCropInSeason(crop.id, season.id)) unlockFeat(state, 'cross_season');
+  if (state.harvestedSpecies.size >= CROP_ORDER.length) unlockFeat(state, 'twelve_species');
 
-  // Companion aura helps retain soil tilth
-  if (crop.soilDelta < 0) {
-    const drain = synergy.bonusPct > 0 ? Math.round(crop.soilDelta * 0.7) : crop.soilDelta;
-    bed.tilth = Math.max(12, bed.tilth + drain);
-  }
-  bed.harvestsTaken += 1;
-  bed.animPop = 1;
+  if (crop.soilDelta < 0) bed.tilth = Math.max(12, bed.tilth + (synergy.bonusPct > 0 ? Math.round(crop.soilDelta * 0.7) : crop.soilDelta));
+  bed.harvestsTaken += 1; bed.animPop = 1;
 
   if (crop.regrowDays > 0 && bed.harvestsTaken < crop.maxHarvests) {
     bed.daysGrown = Math.max(1, crop.daysToMature - crop.regrowDays);
     bed.stage = getGrowthStage(bed.daysGrown, crop.daysToMature);
   } else {
-    bed.cropId = null;
-    bed.daysGrown = 0;
-    bed.stage = 0;
-    bed.harvestsTaken = 0;
-    bed.mulched = false;
+    Object.assign(bed, { cropId: null, daysGrown: 0, stage: 0, harvestsTaken: 0, mulched: false });
   }
 
   spawnParticles(state, pos.x, pos.y - 6, 'harvest', 16, crop.accentColor);
-  const tag = isPrize ? `★ PRIZE ${crop.shortName}! +${value}g` : `${crop.shortName} +${value}g`;
-  spawnFloatingText(state, pos.x, pos.y - 30, tag, isPrize ? '#854200' : '#1b5723', isPrize ? '#fff0a6' : '#e3f7da');
+  spawnFloatingText(state, pos.x, pos.y - 30, isPrize ? `★ PRIZE ${crop.shortName}! +${value}g` : `${crop.shortName} +${value}g`, isPrize ? '#7d4404' : '#1b5723', isPrize ? '#fff0b3' : '#e3f0da');
   return { ok: true, crop, isPrize, value, synergy };
 }
 
 export function fulfillVillageOrder(state, orderIndex) {
   const order = state.orders[orderIndex];
   if (!order) return { ok: false, reason: 'invalid' };
-  if (order.filled) {
-    pushToast(state, `${order.customer}'s order is already delivered!`);
-    return { ok: false, reason: 'filled' };
-  }
+  if (order.filled) { pushToast(state, `${order.customer}'s order is already delivered!`); return { ok: false, reason: 'filled' }; }
   if (!canFillOrder(state, order)) {
     const crop = getCropById(order.cropId);
     pushToast(state, `Harvest ${order.qty}x ${crop ? crop.shortName : order.cropId} to fill ${order.customer}'s order.`);
     return { ok: false, reason: 'insufficient' };
   }
-
   const { season } = getSeasonForDay(state.day);
   consumeCropsForOrder(state, order.cropId, order.qty);
   const goldEarned = computeOrderGold(order, season.id);
-  order.filled = true;
-  state.totalOrdersFilled += 1;
-  state.gold += goldEarned;
-  state.totalGoldEarned += goldEarned;
+  order.filled = true; state.totalOrdersFilled += 1; state.gold += goldEarned; state.totalGoldEarned += goldEarned;
   state.score += 140 + Math.round(goldEarned * 0.6);
-
   if (state.totalOrdersFilled >= 3) unlockFeat(state, 'village_orders');
   if (state.totalGoldEarned >= 1000) unlockFeat(state, 'wealth_1000');
-
-  spawnParticles(state, 1080, 400, 'harvest', 14, '#f0b624');
-  spawnFloatingText(state, 820, 390, `${order.customer}: +${goldEarned}g!`, '#6e3d00', '#fff0b3');
+  spawnParticles(state, 1080, 320, 'harvest', 14, '#e6b238');
+  spawnFloatingText(state, 820, 360, `${order.customer}: +${goldEarned}g!`, '#6e3d00', '#fff0b3');
   pushToast(state, `Delivered to ${order.customer}! Earned +${goldEarned}g & +140 pts!`);
   return { ok: true, goldEarned, order };
 }
 
 function checkFairCompletion(state, season) {
   if (state.fairCompletedSeasons.includes(season.id)) return false;
-  const reqs = season.contract.requirements;
-  for (const [cropId, needed] of Object.entries(reqs)) {
-    if ((state.fairDelivered[cropId] ?? 0) < needed) return false;
+  for (const [cid, needed] of Object.entries(season.contract.requirements)) {
+    if ((state.fairDelivered[cid] ?? 0) < needed) return false;
   }
   state.fairCompletedSeasons.push(season.id);
-  state.gold += season.contract.goldReward;
-  state.totalGoldEarned += season.contract.goldReward;
+  state.gold += season.contract.goldReward; state.totalGoldEarned += season.contract.goldReward;
   state.score += season.contract.scoreReward;
   unlockFeat(state, 'fair_ribbon');
   if (state.totalGoldEarned >= 1000) unlockFeat(state, 'wealth_1000');
@@ -479,26 +314,14 @@ function checkFairCompletion(state, season) {
 
 export function getHarvestBasketSummary(state) {
   const { season } = getSeasonForDay(state.day);
-  let totalItems = 0;
-  let totalValue = 0;
+  let totalItems = 0, totalValue = 0;
   const items = [];
-  for (const cropId of CROP_ORDER) {
-    const b = state.harvest[cropId];
-    const count = b.normal + b.prize;
+  for (const cid of CROP_ORDER) {
+    const b = state.harvest[cid], count = b.normal + b.prize;
     if (count > 0) {
-      const valNormal = b.normal * getCropMarketPrice(cropId, season.id, false);
-      const valPrize = b.prize * getCropMarketPrice(cropId, season.id, true);
-      const val = valNormal + valPrize;
-      totalItems += count;
-      totalValue += val;
-      items.push({
-        cropId,
-        normal: b.normal,
-        prize: b.prize,
-        count,
-        value: val,
-        inSeason: isCropInSeason(cropId, season.id),
-      });
+      const value = b.normal * getCropMarketPrice(cid, season.id, false) + b.prize * getCropMarketPrice(cid, season.id, true);
+      totalItems += count; totalValue += value;
+      items.push({ cropId: cid, normal: b.normal, prize: b.prize, count, value, inSeason: isCropInSeason(cid, season.id) });
     }
   }
   return { items, totalItems, totalValue };
@@ -506,18 +329,12 @@ export function getHarvestBasketSummary(state) {
 
 export function sellHarvestBasket(state) {
   const summary = getHarvestBasketSummary(state);
-  if (summary.totalItems === 0) {
-    pushToast(state, 'Harvest basket is empty — pick ripe crops first.');
-    return { ok: false, earned: 0 };
-  }
-  state.gold += summary.totalValue;
-  state.totalGoldEarned += summary.totalValue;
+  if (summary.totalItems === 0) { pushToast(state, 'Harvest basket is empty — pick ripe crops first.'); return { ok: false, earned: 0 }; }
+  state.gold += summary.totalValue; state.totalGoldEarned += summary.totalValue;
   state.score += Math.round(summary.totalValue * 0.5);
   state.harvest = createEmptyHarvestMap();
-  if (state.totalGoldEarned >= 1000) {
-    unlockFeat(state, 'wealth_1000');
-  }
-  spawnParticles(state, 1080, 655, 'harvest', 14, '#f0b624');
+  if (state.totalGoldEarned >= 1000) unlockFeat(state, 'wealth_1000');
+  spawnParticles(state, 1080, 655, 'harvest', 14, '#e6b238');
   spawnFloatingText(state, 1080, 620, `Sold Basket · +${summary.totalValue}g`, '#7a4b00', '#fff4cc');
   pushToast(state, `Sold ${summary.totalItems} crops at Maren's Stall for ${summary.totalValue}g!`);
   return { ok: true, earned: summary.totalValue, count: summary.totalItems };
@@ -527,32 +344,22 @@ export function buySeedPacket(state, cropId, qty = 1) {
   const crop = getCropById(cropId);
   if (!crop) return { ok: false };
   const cost = crop.seedCost * qty;
-  if (state.gold < cost) {
-    pushToast(state, `Need ${cost}g to buy ${crop.shortName} seed.`);
-    return { ok: false };
-  }
-  state.gold -= cost;
-  state.seeds[cropId] = (state.seeds[cropId] ?? 0) + qty;
+  if (state.gold < cost) { pushToast(state, `Need ${cost}g to buy ${crop.shortName} seed.`); return { ok: false }; }
+  state.gold -= cost; state.seeds[cropId] = (state.seeds[cropId] ?? 0) + qty;
   pushToast(state, `Bought ${qty}x ${crop.name} seed (-${cost}g).`);
   return { ok: true, cost };
 }
 
 export function buyCompostPack(state) {
-  if (state.gold < COMPOST_COST) {
-    pushToast(state, `Need ${COMPOST_COST}g for Compost Mulch.`);
-    return { ok: false };
-  }
-  state.gold -= COMPOST_COST;
-  state.compostCount += 1;
+  if (state.gold < COMPOST_COST) { pushToast(state, `Need ${COMPOST_COST}g for Compost Mulch.`); return { ok: false }; }
+  state.gold -= COMPOST_COST; state.compostCount += 1;
   pushToast(state, `Bought +1 Compost Mulch (-${COMPOST_COST}g).`);
   return { ok: true };
 }
 
 export function tendBedWithActiveTool(state, bedIndex) {
-  const bed = state.beds[bedIndex];
-  if (!bed) return { ok: false, action: 'none' };
+  if (!state.beds[bedIndex]) return { ok: false, action: 'none' };
   state.selectedBed = bedIndex;
-
   if (state.activeTool === 'water') return { action: 'water', ...waterSelectedBed(state, bedIndex) };
   if (state.activeTool === 'harvest') return { action: 'harvest', ...harvestBed(state, bedIndex) };
   if (state.activeTool === 'compost') return { action: 'compost', ...compostSelectedBed(state, bedIndex) };
@@ -567,11 +374,7 @@ export function advanceDay(state) {
 
   if (state.day >= TOTAL_DAYS) {
     const basket = getHarvestBasketSummary(state);
-    if (basket.totalItems > 0) {
-      state.gold += basket.totalValue;
-      state.totalGoldEarned += basket.totalValue;
-      state.harvest = createEmptyHarvestMap();
-    }
+    if (basket.totalItems > 0) { state.gold += basket.totalValue; state.totalGoldEarned += basket.totalValue; state.harvest = createEmptyHarvestMap(); }
     if (state.seasonWilts === 0) unlockFeat(state, 'zero_wilt');
     if (state.totalGoldEarned >= 1000) unlockFeat(state, 'wealth_1000');
     unlockFeat(state, 'year_steward');
@@ -580,14 +383,9 @@ export function advanceDay(state) {
     return { ok: true, finished: true };
   }
 
-  const nextDay = state.day + 1;
-  const nextWeather = getWeatherForDay(nextDay);
-  const nextInfo = getSeasonForDay(nextDay);
-
+  const nextDay = state.day + 1, nextWeather = getWeatherForDay(nextDay), nextInfo = getSeasonForDay(nextDay);
   const soilReport = advanceSoilOvernight(state.beds, nextWeather);
-  state.seasonWilts += soilReport.wiltedCount;
-  state.totalWilts += soilReport.wiltedCount;
-
+  state.seasonWilts += soilReport.wiltedCount; state.totalWilts += soilReport.wiltedCount;
   if (soilReport.deepCarryCount > 0) unlockFeat(state, 'deep_soak');
   if (soilReport.nitrogenFixed > 0) unlockFeat(state, 'nitrogen_fixer');
 
@@ -596,122 +394,64 @@ export function advanceDay(state) {
     seasonChanged = true;
     if (state.seasonWilts === 0) unlockFeat(state, 'zero_wilt');
     recordSeasonSnapshot(state, currentInfo.season);
-    state.seasonWilts = 0;
-    state.fairDelivered = {};
-    state.orders = createSeasonOrders(nextInfo.season.id);
+    state.seasonWilts = 0; state.fairDelivered = {}; state.orders = createSeasonOrders(nextInfo.season.id);
   }
 
-  state.day = nextDay;
-  state.harvestCombo = 0;
+  state.day = nextDay; state.harvestCombo = 0;
   state.waterMax = BASE_CISTERN_WATER + nextWeather.cisternBonus;
   state.waterLeft = state.waterMax;
   state.cisternRefillsLeft = nextWeather.id === 'rain' ? 2 : 1;
   state.dayTransition = 1;
-
   state.lastDaySummary = {
-    completedDay: nextDay - 1,
-    newDay: nextDay,
-    seasonName: nextInfo.season.name,
-    dayInSeason: nextInfo.dayInSeason,
-    weather: nextWeather,
-    seasonChanged,
-    prevSeasonName: currentInfo.season.name,
-    ...soilReport,
+    completedDay: nextDay - 1, newDay: nextDay, seasonName: nextInfo.season.name, dayInSeason: nextInfo.dayInSeason,
+    weather: nextWeather, seasonChanged, prevSeasonName: currentInfo.season.name, ...soilReport,
   };
 
   const hasCrops = state.beds.some((b) => b.cropId && !b.wilted);
   const hasSeeds = CROP_ORDER.some((id) => (state.seeds[id] ?? 0) > 0);
-  const basketVal = getHarvestBasketSummary(state).totalValue;
-  if (!hasCrops && !hasSeeds && basketVal === 0 && state.gold < CROP_CATALOG.radish.seedCost) {
+  if (!hasCrops && !hasSeeds && getHarvestBasketSummary(state).totalValue === 0 && state.gold < CROP_CATALOG.radish.seedCost) {
     finishGame(state, false, 'Allotment treasury depleted with no seeds or standing crops to sow.');
     return { ok: true, finished: true };
   }
-
   state.mode = 'dayend';
   return { ok: true, finished: false, summary: state.lastDaySummary };
 }
 
 function recordSeasonSnapshot(state, season) {
-  state.seasonHistory.push({
-    seasonId: season.id,
-    name: season.name,
-    fairWon: state.fairCompletedSeasons.includes(season.id),
-    wilts: state.seasonWilts,
-    goldAtEnd: state.gold,
-  });
+  state.seasonHistory.push({ seasonId: season.id, name: season.name, fairWon: state.fairCompletedSeasons.includes(season.id), wilts: state.seasonWilts, goldAtEnd: state.gold });
 }
 
 export function computeFinalGrade(state) {
   const avgTilth = Math.round(state.beds.reduce((s, b) => s + b.tilth, 0) / state.beds.length);
-  const totalScore =
-    state.score +
-    state.gold * 2 +
-    state.feats.size * 90 +
-    state.fairCompletedSeasons.length * 200 +
-    state.totalOrdersFilled * 60 +
-    avgTilth * 4;
-  let grade = 'C';
-  let ribbon = 'Apprentice Plotter';
-  if (totalScore >= 3200) {
-    grade = 'S';
-    ribbon = 'Grand Canal Steward';
-  } else if (totalScore >= 2100) {
-    grade = 'A';
-    ribbon = 'Master Botanist';
-  } else if (totalScore >= 1300) {
-    grade = 'B';
-    ribbon = 'Seasoned Grower';
-  }
+  const totalScore = state.score + state.gold * 2 + state.feats.size * 90 + state.fairCompletedSeasons.length * 200 + state.totalOrdersFilled * 60 + avgTilth * 4;
+  const [grade, ribbon] = totalScore >= 3200 ? ['S', 'Grand Canal Steward'] : totalScore >= 2100 ? ['A', 'Master Botanist'] : totalScore >= 1300 ? ['B', 'Seasoned Grower'] : ['C', 'Apprentice Plotter'];
   return { totalScore, grade, ribbon, avgTilth };
 }
 
 export function finishGame(state, isVictory, reason) {
-  state.isVictory = isVictory;
-  state.endReason = reason;
-  state.mode = 'gameover';
+  state.isVictory = isVictory; state.endReason = reason; state.mode = 'gameover';
 }
 
 export function tickGardenState(state, dt) {
   state.time += dt;
-  if (state.dayTransition > 0) {
-    state.dayTransition = Math.max(0, state.dayTransition - dt * 1.9);
-  }
-  if (state.toast && state.toast.timer > 0) {
-    state.toast.timer = Math.max(0, state.toast.timer - dt);
-  }
-
-  const g = state.gardener;
-  const lerp = Math.min(1, dt * 10);
-  g.x += (g.targetX - g.x) * lerp;
-  g.y += (g.targetY - g.y) * lerp;
+  if (state.dayTransition > 0) state.dayTransition = Math.max(0, state.dayTransition - dt * 1.9);
+  if (state.toast?.timer > 0) state.toast.timer = Math.max(0, state.toast.timer - dt);
+  const g = state.gardener, lerp = Math.min(1, dt * 10);
+  g.x += (g.targetX - g.x) * lerp; g.y += (g.targetY - g.y) * lerp;
   if (g.pourTimer > 0) g.pourTimer = Math.max(0, g.pourTimer - dt);
   if (g.actionTimer > 0) g.actionTimer = Math.max(0, g.actionTimer - dt);
-
   for (const bed of state.beds) {
     if (bed.animSplash > 0) bed.animSplash = Math.max(0, bed.animSplash - dt * 1.8);
     if (bed.animPop > 0) bed.animPop = Math.max(0, bed.animPop - dt * 2.6);
   }
-
   for (let i = state.particles.length - 1; i >= 0; i--) {
-    const p = state.particles[i];
-    p.life -= dt;
-    if (p.life <= 0) {
-      state.particles.splice(i, 1);
-      continue;
-    }
-    p.vy += p.gravity * dt;
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
+    const p = state.particles[i]; p.life -= dt;
+    if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+    p.vy += p.gravity * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   }
-
   for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
-    const f = state.floatingTexts[i];
-    f.life -= dt;
-    if (f.life <= 0) {
-      state.floatingTexts.splice(i, 1);
-      continue;
-    }
-    f.y += f.vy * dt;
-    f.vy *= 0.94;
+    const f = state.floatingTexts[i]; f.life -= dt;
+    if (f.life <= 0) { state.floatingTexts.splice(i, 1); continue; }
+    f.y += f.vy * dt; f.vy *= 0.94;
   }
 }

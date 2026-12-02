@@ -90,6 +90,9 @@ const actions = {
   toggleMute() {
     state.soundMuted = !state.soundMuted;
   },
+  toggleVista() {
+    state.vistaMode = !state.vistaMode;
+  },
   selectTool(tool) {
     state.activeTool = tool;
   },

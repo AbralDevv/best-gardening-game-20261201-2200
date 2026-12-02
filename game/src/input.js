@@ -5,6 +5,7 @@
 
 import { getFilteredCropIds } from './crops.js';
 import { BED_COUNT, GRID_COLS, GRID_ROWS } from './soil.js';
+import { screenToWorld } from './gardenState.js';
 import { getBedRect } from './sceneRenderer.js';
 import { hitTestGarden } from './hudRenderer.js';
 
@@ -26,10 +27,11 @@ export function attachGardenInput(canvas, getState, actions) {
       return;
     }
     const { x, y } = toCanvasCoords(event);
+    const w = screenToWorld(x, y, state);
     let found = -1;
     for (let i = 0; i < BED_COUNT; i++) {
       const r = getBedRect(i);
-      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+      if (w.x >= r.x && w.x <= r.x + r.w && w.y >= r.y && w.y <= r.y + r.h) {
         found = i;
         break;
       }
@@ -58,6 +60,7 @@ export function attachGardenInput(canvas, getState, actions) {
       case 'buy_compost': actions.buyCompost(); break;
       case 'end_day': actions.endDay(); break;
       case 'toggle_mute': actions.toggleMute(); break;
+      case 'toggle_vista': actions.toggleVista(); break;
       case 'sell_basket': actions.sellBasket(); break;
       case 'refill_cistern': actions.refillCistern(); break;
       case 'select_tool': actions.selectTool(hit.tool); break;
@@ -144,6 +147,8 @@ export function attachGardenInput(canvas, getState, actions) {
       actions.refillCistern();
     } else if (key === 'b') {
       actions.toggleShop(true);
+    } else if (key === 'v') {
+      actions.toggleVista();
     } else if (key === 'm') {
       actions.toggleMute();
     } else if (key === 'r') {

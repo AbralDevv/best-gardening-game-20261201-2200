@@ -28,8 +28,7 @@ const SEASON_ORDER_TEMPLATES = {
 };
 
 export function createSeasonOrders(seasonId) {
-  const templates = SEASON_ORDER_TEMPLATES[seasonId] ?? SEASON_ORDER_TEMPLATES.thaw;
-  return templates.map((t) => ({ ...t, filled: false }));
+  return (SEASON_ORDER_TEMPLATES[seasonId] ?? SEASON_ORDER_TEMPLATES.thaw).map((t) => ({ ...t, filled: false }));
 }
 
 export function getBasketCountForCrop(state, cropId) {
@@ -38,58 +37,28 @@ export function getBasketCountForCrop(state, cropId) {
 }
 
 export function canFillOrder(state, order) {
-  if (!order || order.filled) return false;
-  return getBasketCountForCrop(state, order.cropId) >= order.qty;
+  return Boolean(order && !order.filled && getBasketCountForCrop(state, order.cropId) >= order.qty);
 }
 
 export function consumeCropsForOrder(state, cropId, qty) {
   const b = state.harvest[cropId];
   if (!b || b.normal + b.prize < qty) return false;
-  let remaining = qty;
-  const takeNormal = Math.min(b.normal, remaining);
+  const takeNormal = Math.min(b.normal, qty);
   b.normal -= takeNormal;
-  remaining -= takeNormal;
-  if (remaining > 0) {
-    b.prize -= remaining;
-  }
+  if (qty - takeNormal > 0) b.prize -= qty - takeNormal;
   return true;
 }
 
 export function computeOrderGold(order, seasonId) {
-  if (order.rewardGold) return order.rewardGold;
-  return Math.round(getCropMarketPrice(order.cropId, seasonId, false) * order.qty * 1.45);
+  return order.rewardGold || Math.round(getCropMarketPrice(order.cropId, seasonId, false) * order.qty * 1.45);
 }
 
 export function getSeasonGoalsProgress(state) {
-  const filledThisSeason = state.orders.filter((o) => o.filled).length;
+  const filled = state.orders.filter((o) => o.filled).length;
   return [
-    {
-      label: 'Crops Harvested',
-      current: state.totalHarvests,
-      target: 40,
-      text: `${state.totalHarvests}/40`,
-      color: '#43a849',
-    },
-    {
-      label: 'Coins Earned',
-      current: state.totalGoldEarned,
-      target: 1200,
-      text: `${state.totalGoldEarned}/1.2k`,
-      color: '#e09a19',
-    },
-    {
-      label: 'Orders Filled',
-      current: filledThisSeason,
-      target: state.orders.length,
-      text: `${filledThisSeason}/${state.orders.length}`,
-      color: '#6b56c4',
-    },
-    {
-      label: 'Heirloom Kinds',
-      current: state.harvestedSpecies.size,
-      target: 12,
-      text: `${state.harvestedSpecies.size}/12`,
-      color: '#1e8da3',
-    },
+    { label: 'Crops Harvested', current: state.totalHarvests, target: 40, text: `${state.totalHarvests}/40`, color: '#2e8253' },
+    { label: 'Coins Earned', current: state.totalGoldEarned, target: 1200, text: `${state.totalGoldEarned}/1.2k`, color: '#d99a26' },
+    { label: 'Orders Filled', current: filled, target: state.orders.length, text: `${filled}/${state.orders.length}`, color: '#c2522d' },
+    { label: 'Heirloom Kinds', current: state.harvestedSpecies.size, target: 12, text: `${state.harvestedSpecies.size}/12`, color: '#246b69' },
   ];
 }
