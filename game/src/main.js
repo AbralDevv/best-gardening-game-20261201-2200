@@ -1,11 +1,13 @@
-// Main entry bootstrap and frame loop for Emberbrook Allotments.
-// Coordinates simulation state, tactile audio, keyboard/mouse input, and canvas rendering.
+// Main entry bootstrap and frame loop for Emberbrook Allotments (12 crops, 20 beds, 12 feats).
+// Coordinates simulation state, named orders, companion synergy, tactile audio, input & rendering.
 
 import {
   advanceDay,
   buyCompostPack,
   buySeedPacket,
   createGardenState,
+  cycleSeedFilter,
+  fulfillVillageOrder,
   moveGardenerToBed,
   refillCanFromCistern,
   sellHarvestBasket,
@@ -31,33 +33,41 @@ const ctx = canvas.getContext('2d');
 const params = new URLSearchParams(window.location.search);
 const shotParam = params.get('shot');
 
+function seedWelcomingStarterPlot(s) {
+  s.beds[0].cropId = 'radish';
+  s.beds[0].daysGrown = 1;
+  s.beds[0].stage = 4;
+  s.beds[0].moisture = 74;
+  s.beds[0].tilth = 84;
+
+  s.beds[1].cropId = 'berry';
+  s.beds[1].daysGrown = 2;
+  s.beds[1].stage = 3;
+  s.beds[1].moisture = 68;
+  s.beds[1].tilth = 78;
+
+  s.beds[3].cropId = 'sunflower';
+  s.beds[3].daysGrown = 3;
+  s.beds[3].stage = 3;
+  s.beds[3].moisture = 64;
+
+  s.beds[6].cropId = 'basil';
+  s.beds[6].daysGrown = 2;
+  s.beds[6].stage = 4;
+  s.beds[6].moisture = 72;
+
+  s.beds[7].cropId = 'tomato';
+  s.beds[7].daysGrown = 1;
+  s.beds[7].stage = 1;
+  s.beds[7].moisture = 24;
+  s.beds[7].dryStreak = 1;
+
+  moveGardenerToBed(s, 7, true);
+}
+
 let state = buildShotPresetState(shotParam) ?? createGardenState({ startPlaying: false });
-
 if (!shotParam) {
-  // Pre-seed a welcoming starter plot behind the title card so the garden is alive at boot
-  state.beds[0].cropId = 'radish';
-  state.beds[0].daysGrown = 1;
-  state.beds[0].stage = 4;
-  state.beds[0].moisture = 72;
-  state.beds[0].tilth = 82;
-
-  state.beds[1].cropId = 'leek';
-  state.beds[1].daysGrown = 1;
-  state.beds[1].stage = 2;
-  state.beds[1].moisture = 58;
-
-  state.beds[4].cropId = 'snappea';
-  state.beds[4].daysGrown = 2;
-  state.beds[4].stage = 3;
-  state.beds[4].moisture = 64;
-
-  state.beds[5].cropId = 'tomato';
-  state.beds[5].daysGrown = 1;
-  state.beds[5].stage = 1;
-  state.beds[5].moisture = 24;
-  state.beds[5].dryStreak = 1;
-
-  moveGardenerToBed(state, 5, true);
+  seedWelcomingStarterPlot(state);
 }
 
 const actions = {
@@ -66,30 +76,16 @@ const actions = {
     playDayEndChime(state.soundMuted);
   },
   closeDayEnd() {
-    if (state.mode === 'dayend') {
-      state.mode = 'playing';
-    }
+    if (state.mode === 'dayend') state.mode = 'playing';
   },
   restartGame() {
     state = createGardenState({ startPlaying: true });
-    state.beds[0].cropId = 'radish';
-    state.beds[0].daysGrown = 1;
-    state.beds[0].stage = 4;
-    state.beds[0].moisture = 72;
-    state.beds[0].tilth = 82;
-    state.beds[4].cropId = 'snappea';
-    state.beds[4].daysGrown = 2;
-    state.beds[4].stage = 3;
-    state.beds[4].moisture = 62;
-    moveGardenerToBed(state, 5, true);
+    seedWelcomingStarterPlot(state);
     playDayEndChime(state.soundMuted);
   },
   toggleShop(open) {
-    if (open && state.mode === 'playing') {
-      state.mode = 'shop';
-    } else if (!open && state.mode === 'shop') {
-      state.mode = 'playing';
-    }
+    if (open && state.mode === 'playing') state.mode = 'shop';
+    else if (!open && state.mode === 'shop') state.mode = 'playing';
   },
   toggleMute() {
     state.soundMuted = !state.soundMuted;
@@ -101,6 +97,12 @@ const actions = {
     state.activeTool = 'seed';
     state.selectedSeedId = cropId;
   },
+  selectFilter(filterId) {
+    state.seedFilter = filterId;
+  },
+  cycleFilter(step) {
+    cycleSeedFilter(state, step);
+  },
   moveToSelected() {
     moveGardenerToBed(state, state.selectedBed, false);
   },
@@ -111,6 +113,10 @@ const actions = {
     else if (res.action === 'plant') playPlantSound(state.soundMuted);
     else if (res.action === 'harvest') playHarvestSound(state.soundMuted, Boolean(res.isPrize));
     else if (res.action === 'compost') playCompostSound(state.soundMuted);
+  },
+  fillOrder(orderIndex) {
+    const res = fulfillVillageOrder(state, orderIndex);
+    if (res.ok) playCoinSound(state.soundMuted);
   },
   refillCistern() {
     const res = refillCanFromCistern(state);
@@ -136,7 +142,6 @@ const actions = {
 
 attachGardenInput(canvas, () => state, actions);
 
-// Expose read-only inspection helper for local playtesting and verification
 window.__EMBERBROOK__ = {
   getState: () => state,
   actions,

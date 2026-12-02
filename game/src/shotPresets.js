@@ -1,17 +1,18 @@
-// Deterministic showcase states driven by URL query (?shot=cover|growth|dayend|yearend)
-// so screenshots capture real live renders across days, growth stages, watering can in hand,
-// seasonal palette changes, clean day-end carry-over, and year-end summary.
+// Deterministic showcase presets (?shot=cover|growth|dayend|yearend) capturing real
+// live renders across all 4 canal seasons, 12 heirloom crops, 20 raised terraced beds,
+// Companion Synergy (+25%), Named Village Orders, soil carry-over, and Grade-S Almanac.
 
-import { getCropById, getGrowthStage } from './crops.js';
+import { CROP_ORDER, getCropById, getGrowthStage } from './crops.js';
 import { getWeatherForDay } from './seasons.js';
+import { createSeasonOrders } from './orders.js';
 import {
   createGardenState,
+  finishGame,
+  getBedScreenCenter,
   moveGardenerToBed,
   spawnFloatingText,
   spawnParticles,
-  getBedScreenCenter,
   unlockFeat,
-  finishGame,
 } from './gardenState.js';
 
 function populateBed(bed, cropId, daysGrown, moisture, tilth, opts = {}) {
@@ -27,215 +28,150 @@ function populateBed(bed, cropId, daysGrown, moisture, tilth, opts = {}) {
   bed.wateredToday = Boolean(opts.wateredToday);
   bed.plantedSeason = opts.plantedSeason ?? 'thaw';
   bed.animSplash = opts.animSplash ?? 0;
+  bed.animPop = opts.animPop ?? 0;
+}
+
+function setHarvest(state, entries) {
+  for (const id of CROP_ORDER) state.harvest[id] = { normal: 0, prize: 0 };
+  for (const [id, normal, prize] of entries) state.harvest[id] = { normal, prize };
+}
+
+function applyLayout(state, specs) {
+  specs.forEach((sp, i) => {
+    if (!sp) return;
+    populateBed(state.beds[i], sp[0], sp[1], sp[2], sp[3], sp[4] ?? {});
+  });
 }
 
 export function buildShotPresetState(shotName) {
   if (shotName === 'cover') {
-    // SHOT 1 (COVER): THAW Day 4 — ALL 4 #1 criteria unmistakably on screen!
-    // Beds with crops at ALL 5 stages (seeded, sprout, leafy, budding, ripe),
-    // Maren mid-pour holding the copper watering can in hand over Bed #7,
-    // full Seed Inventory + Harvest Basket, and Season Calendar crisp top-right.
     const state = createGardenState({ startPlaying: true });
-    state.day = 4;
-    state.gold = 74;
-    state.totalGoldEarned = 148;
-    state.score = 465;
-    state.waterLeft = 6;
-    state.waterMax = 8;
-    state.compostCount = 3;
-    state.activeTool = 'water';
-    state.selectedSeedId = 'radish';
-    state.selectedBed = 6; // Row 1, Col 2 — Maren pouring right onto Ember Tomato budding bed!
+    Object.assign(state, {
+      day: 4, gold: 124, totalGoldEarned: 248, score: 820, waterLeft: 6, waterMax: 8,
+      compostCount: 3, activeTool: 'water', selectedSeedId: 'radish', seedFilter: 'pg1',
+      selectedBed: 7, totalHarvests: 14, prizeHarvests: 9, synergyHarvests: 5, totalOrdersFilled: 1,
+    });
+    state.harvestedSpecies = new Set(['radish', 'spinach', 'leek', 'basil', 'snappea', 'berry', 'marigold']);
+    state.seeds = { radish: 4, spinach: 3, leek: 3, basil: 3, snappea: 2, marigold: 2, tomato: 3, berry: 2, aubergine: 2, sunflower: 2, squash: 2, orchid: 1 };
+    setHarvest(state, [['radish', 1, 2], ['spinach', 1, 1], ['leek', 0, 1], ['snappea', 0, 1], ['berry', 1, 1]]);
+    state.orders = createSeasonOrders('thaw');
+    state.orders[2].filled = true;
+    state.fairDelivered = { radish: 3, berry: 1, snappea: 1 };
+    for (const fid of ['first_harvest', 'deep_soak', 'companion_synergy', 'prize_crop']) unlockFeat(state, fid);
     state.toast = { text: '', timer: 0 };
 
-    state.seeds = { radish: 4, leek: 3, snappea: 3, tomato: 2, squash: 2, orchid: 1 };
-    state.harvest = {
-      radish: { normal: 2, prize: 2 },
-      leek: { normal: 1, prize: 1 },
-      snappea: { normal: 1, prize: 1 },
-      tomato: { normal: 0, prize: 0 },
-      squash: { normal: 0, prize: 0 },
-      orchid: { normal: 0, prize: 0 },
-    };
-    state.fairDelivered = { radish: 3, snappea: 1 };
-    unlockFeat(state, 'first_harvest');
-    unlockFeat(state, 'deep_soak');
-    unlockFeat(state, 'prize_crop');
-    state.toast = { text: '', timer: 0 };
+    applyLayout(state, [
+      ['radish', 1, 80, 86, { wateredToday: true }],
+      ['berry', 3, 76, 84, { wateredToday: true }],
+      ['radish', 1, 74, 82, { wateredToday: true }],
+      ['sunflower', 4, 78, 88, { mulched: true }],
+      ['sunflower', 4, 72, 84, { mulched: true }],
+      ['snappea', 3, 68, 90, { mulched: true }],
+      ['basil', 2, 74, 82, { wateredToday: true }],
+      ['tomato', 2, 84, 86, { wateredToday: true, animSplash: 0.6 }],
+      ['aubergine', 3, 70, 82],
+      ['tomato', 1, 22, 68, { dryStreak: 1 }],
+      ['spinach', 1, 66, 78],
+      ['berry', 3, 72, 84],
+      ['marigold', 2, 70, 80],
+      ['squash', 3, 64, 84, { mulched: true }],
+      ['leek', 2, 62, 76],
+      ['orchid', 3, 74, 88, { mulched: true }],
+      ['radish', 0, 56, 74],
+      ['squash', 2, 58, 76],
+      ['leek', 1, 46, 68],
+      null,
+    ]);
+    state.beds[19].moisture = 42;
+    state.beds[19].tilth = 84;
 
-    // Populate all 16 beds showcasing every growth stage + moisture/tilth variety
-    populateBed(state.beds[0], 'radish', 1, 78, 86, { wateredToday: true });   // Ripe Crimson Radish
-    populateBed(state.beds[1], 'radish', 1, 74, 82, { wateredToday: true });   // Ripe Crimson Radish
-    populateBed(state.beds[2], 'snappea', 3, 66, 88, { mulched: true });       // Ripe Saffron Snap-Pea
-    populateBed(state.beds[3], 'snappea', 2, 58, 79);                          // Budding Snap-Pea
-
-    populateBed(state.beds[4], 'leek', 2, 68, 76);                             // Ripe Silver Leek
-    populateBed(state.beds[5], 'leek', 1, 44, 70);                             // Leafy Silver Leek
-    populateBed(state.beds[6], 'tomato', 2, 84, 84, { wateredToday: true, animSplash: 0.62 }); // Being watered NOW!
-    populateBed(state.beds[7], 'tomato', 1, 22, 68, { dryStreak: 1 });         // Thirsty sprout (water alert!)
-
-    populateBed(state.beds[8], 'squash', 3, 62, 82, { mulched: true });        // Budding Lantern Squash
-    populateBed(state.beds[9], 'squash', 2, 54, 72);                           // Leafy Squash
-    populateBed(state.beds[10], 'radish', 0, 52, 74);                          // Fresh seeded furrows
-    populateBed(state.beds[11], 'snappea', 1, 48, 78);                         // Sprout
-
-    populateBed(state.beds[12], 'orchid', 3, 72, 88, { mulched: true });       // Budding Frostbell Orchid
-    populateBed(state.beds[13], 'tomato', 0, 42, 66);                          // Seeded Tomato
-    populateBed(state.beds[14], 'leek', 1, 36, 62);                            // Young Leek
-    state.beds[15].moisture = 34;
-    state.beds[15].tilth = 84; // Resting loam bed recovering tilth
-
-    // Position Maren beside Bed #6 actively pouring copper watering can directly onto the tomato bed!
-    moveGardenerToBed(state, 6, true);
-    state.gardener.x = getBedScreenCenter(6).x - 94;
-    state.gardener.y = getBedScreenCenter(6).y - 10;
-    state.gardener.targetX = state.gardener.x;
-    state.gardener.targetY = state.gardener.y;
-    state.gardener.facing = 1;
-    state.gardener.pourTimer = 0.65;
+    const c7 = getBedScreenCenter(7);
+    Object.assign(state.gardener, { x: c7.x - 84, y: c7.y + 4, targetX: c7.x - 84, targetY: c7.y + 4, facing: 1, pourTimer: 0.7 });
     state.time = 1.4;
-
-    const c6 = getBedScreenCenter(6);
-    spawnParticles(state, c6.x - 10, c6.y - 4, 'water', 8, '#54c5de');
-    spawnFloatingText(state, c6.x + 28, c6.y - 44, '+54% Water', '#145569', '#e5f8fc');
+    spawnParticles(state, c7.x - 4, c7.y + 4, 'water', 9, '#44d2f0');
+    spawnFloatingText(state, c7.x + 28, c7.y + 20, '+54% Water', '#0c526b', '#e3f9ff');
     return state;
   }
 
   if (shotName === 'growth') {
-    // SHOT 2: HIGH SUN Day 11 — Dramatic visible growth on the beds vs Shot 1!
-    // Golden summer light, huge ripe Ember Tomatoes & lush blooming Lantern Squashes,
-    // Maren harvesting Prize Ember Tomato (+48g!) with brimming Harvest Basket.
     const state = createGardenState({ startPlaying: true });
-    state.day = 11;
-    state.gold = 186;
-    state.totalGoldEarned = 390;
-    state.score = 1140;
-    state.waterLeft = 4;
-    state.waterMax = 8;
-    state.compostCount = 2;
-    state.activeTool = 'harvest';
-    state.selectedSeedId = 'squash';
-    state.selectedBed = 6;
+    Object.assign(state, {
+      day: 11, gold: 296, totalGoldEarned: 640, score: 1920, waterLeft: 4, waterMax: 8,
+      compostCount: 2, activeTool: 'harvest', selectedSeedId: 'sunflower', seedFilter: 'pg2',
+      selectedBed: 8, totalHarvests: 28, prizeHarvests: 19, synergyHarvests: 12, totalOrdersFilled: 4,
+    });
+    state.harvestedSpecies = new Set(CROP_ORDER.slice(0, 10));
     state.fairCompletedSeasons = ['thaw'];
-    state.fairDelivered = { tomato: 3, snappea: 2 };
-    state.seeds = { radish: 2, leek: 2, snappea: 2, tomato: 3, squash: 3, orchid: 1 };
-    state.harvest = {
-      radish: { normal: 1, prize: 1 },
-      leek: { normal: 0, prize: 1 },
-      snappea: { normal: 1, prize: 2 },
-      tomato: { normal: 1, prize: 3 },
-      squash: { normal: 0, prize: 1 },
-      orchid: { normal: 0, prize: 0 },
-    };
-    unlockFeat(state, 'first_harvest');
-    unlockFeat(state, 'deep_soak');
-    unlockFeat(state, 'nitrogen_fixer');
-    unlockFeat(state, 'prize_crop');
-    unlockFeat(state, 'fair_ribbon');
+    state.fairDelivered = { tomato: 3, sunflower: 1, basil: 2 };
+    state.orders = createSeasonOrders('highsun');
+    state.orders[2].filled = true;
+    state.seeds = { radish: 2, spinach: 2, leek: 2, basil: 3, snappea: 2, marigold: 3, tomato: 4, berry: 3, aubergine: 3, sunflower: 3, squash: 3, orchid: 1 };
+    setHarvest(state, [['basil', 0, 2], ['tomato', 1, 2], ['berry', 0, 2], ['aubergine', 0, 1], ['sunflower', 0, 2]]);
+    for (const fid of ['first_harvest', 'deep_soak', 'nitrogen_fixer', 'companion_synergy', 'prize_crop', 'village_orders', 'fair_ribbon']) unlockFeat(state, fid);
     state.toast = { text: '', timer: 0 };
 
-    // Same beds visibly matured into lush High Sun bounty!
-    populateBed(state.beds[0], 'tomato', 3, 76, 84, { wateredToday: true, plantedSeason: 'thaw' });
-    populateBed(state.beds[1], 'tomato', 3, 70, 86, { wateredToday: true, plantedSeason: 'thaw' });
-    populateBed(state.beds[2], 'snappea', 3, 66, 94, { mulched: true });
-    populateBed(state.beds[3], 'snappea', 3, 62, 90, { mulched: true });
+    applyLayout(state, [
+      ['tomato', 3, 78, 86, { wateredToday: true }],
+      ['tomato', 3, 74, 84, { wateredToday: true }],
+      ['snappea', 3, 70, 94, { mulched: true }],
+      ['sunflower', 4, 80, 90, { mulched: true }],
+      ['sunflower', 4, 76, 86, { mulched: true }],
+      ['berry', 3, 72, 86],
+      ['basil', 2, 76, 84],
+      ['tomato', 3, 82, 88, { wateredToday: true }],
+      ['sunflower', 4, 84, 92, { wateredToday: true, animPop: 0.65 }],
+      ['basil', 2, 70, 82],
+      ['aubergine', 3, 68, 84],
+      ['aubergine', 3, 72, 86],
+      ['marigold', 2, 74, 82],
+      ['squash', 5, 76, 88, { mulched: true }],
+      ['squash', 4, 66, 82, { mulched: true }],
+      ['orchid', 4, 72, 90, { mulched: true }],
+      ['squash', 2, 58, 78],
+      ['tomato', 2, 60, 76],
+      ['berry', 2, 54, 74],
+      ['marigold', 2, 68, 80],
+    ]);
 
-    populateBed(state.beds[4], 'tomato', 3, 72, 82, { wateredToday: true });
-    populateBed(state.beds[5], 'squash', 4, 60, 78, { mulched: true });
-    populateBed(state.beds[6], 'tomato', 3, 82, 88, { wateredToday: true, animPop: 0.65 }); // Harvest target!
-    populateBed(state.beds[7], 'tomato', 2, 46, 74);
-
-    populateBed(state.beds[8], 'squash', 5, 68, 86, { mulched: true, plantedSeason: 'thaw' }); // Giant Ripe Squash!
-    populateBed(state.beds[9], 'squash', 4, 58, 76, { mulched: true });
-    populateBed(state.beds[10], 'squash', 2, 48, 74); // Planted ahead for Amberfall x1.8!
-    populateBed(state.beds[11], 'snappea', 2, 52, 82);
-
-    populateBed(state.beds[12], 'orchid', 4, 70, 90, { mulched: true }); // Full bloom Frostbell Orchid!
-    populateBed(state.beds[13], 'radish', 1, 64, 72);
-    populateBed(state.beds[14], 'leek', 2, 50, 68);
-    populateBed(state.beds[15], 'squash', 1, 44, 78);
-
-    moveGardenerToBed(state, 6, true);
-    state.gardener.x = getBedScreenCenter(6).x - 86;
-    state.gardener.y = getBedScreenCenter(6).y + 8;
-    state.gardener.targetX = state.gardener.x;
-    state.gardener.targetY = state.gardener.y;
+    const c8 = getBedScreenCenter(8);
+    Object.assign(state.gardener, { x: c8.x - 82, y: c8.y + 6, targetX: c8.x - 82, targetY: c8.y + 6, facing: 1 });
     state.time = 2.6;
-
-    const c6 = getBedScreenCenter(6);
-    spawnParticles(state, c6.x, c6.y - 8, 'harvest', 12, '#e85226');
-    spawnFloatingText(state, c6.x + 12, c6.y - 36, 'PRIZE Tomato! +62g', '#8c4b00', '#fff2bf');
+    spawnParticles(state, c8.x, c8.y - 10, 'harvest', 14, '#ffbf1f');
+    spawnFloatingText(state, c8.x + 8, c8.y - 36, '★ PRIZE Sunflower! +175g', '#854200', '#fff0a6');
     return state;
   }
 
   if (shotName === 'dayend') {
-    // SHOT 3: AMBERFALL Day 19 — Autumn amber glow, massive ripe Lantern Squashes (x1.8!),
-    // clean Dawn / Day-End Almanac Ledger proving overnight water & soil carry-over.
     const state = createGardenState({ startPlaying: true });
-    state.day = 19;
-    state.gold = 342;
-    state.totalGoldEarned = 710;
-    state.score = 1860;
-    state.waterLeft = 8;
-    state.waterMax = 8;
-    state.compostCount = 4;
-    state.activeTool = 'water';
-    state.selectedBed = 8;
+    Object.assign(state, {
+      day: 19, gold: 512, totalGoldEarned: 1140, score: 3240, waterLeft: 8, waterMax: 8,
+      compostCount: 4, activeTool: 'water', seedFilter: 'jackpot', selectedBed: 13,
+      totalHarvests: 48, prizeHarvests: 32, synergyHarvests: 18, totalOrdersFilled: 7,
+    });
+    state.harvestedSpecies = new Set(CROP_ORDER.slice(0, 11));
     state.fairCompletedSeasons = ['thaw', 'highsun'];
-    state.fairDelivered = { squash: 2, tomato: 2 };
-    state.seeds = { radish: 3, leek: 3, snappea: 1, tomato: 2, squash: 2, orchid: 3 };
-    state.harvest = {
-      radish: { normal: 1, prize: 0 },
-      leek: { normal: 0, prize: 1 },
-      snappea: { normal: 0, prize: 1 },
-      tomato: { normal: 1, prize: 1 },
-      squash: { normal: 1, prize: 2 },
-      orchid: { normal: 0, prize: 0 },
-    };
-    unlockFeat(state, 'first_harvest');
-    unlockFeat(state, 'deep_soak');
-    unlockFeat(state, 'nitrogen_fixer');
-    unlockFeat(state, 'prize_crop');
-    unlockFeat(state, 'cross_season');
-    unlockFeat(state, 'fair_ribbon');
-    unlockFeat(state, 'wealth_600');
+    state.fairDelivered = { squash: 2, aubergine: 2, marigold: 2 };
+    state.orders = createSeasonOrders('amberfall');
+    state.orders[1].filled = true;
+    state.orders[2].filled = true;
+    setHarvest(state, [['radish', 0, 1], ['marigold', 0, 1], ['aubergine', 1, 1], ['sunflower', 0, 1], ['squash', 0, 2]]);
+    for (const fid of ['first_harvest', 'deep_soak', 'nitrogen_fixer', 'companion_synergy', 'prize_crop', 'village_orders', 'cross_season', 'fair_ribbon', 'wealth_1000']) unlockFeat(state, fid);
     state.toast = { text: '', timer: 0 };
 
-    populateBed(state.beds[0], 'squash', 5, 74, 86, { mulched: true, plantedSeason: 'highsun' });
-    populateBed(state.beds[1], 'squash', 5, 70, 82, { mulched: true, plantedSeason: 'highsun' });
-    populateBed(state.beds[2], 'radish', 1, 68, 76);
-    populateBed(state.beds[3], 'snappea', 3, 60, 92);
-    populateBed(state.beds[4], 'tomato', 3, 62, 74);
-    populateBed(state.beds[5], 'squash', 5, 76, 88, { mulched: true });
-    populateBed(state.beds[6], 'orchid', 2, 66, 86, { mulched: true }); // Sown early for Frostwatch!
-    populateBed(state.beds[7], 'orchid', 1, 58, 84, { mulched: true });
-    populateBed(state.beds[8], 'squash', 5, 72, 85, { mulched: true });
-    populateBed(state.beds[9], 'leek', 2, 64, 78);
-    populateBed(state.beds[10], 'orchid', 3, 74, 90, { mulched: true });
-    populateBed(state.beds[11], 'radish', 1, 60, 74);
-    populateBed(state.beds[12], 'orchid', 4, 78, 92, { mulched: true });
-    populateBed(state.beds[13], 'leek', 2, 66, 80);
-    populateBed(state.beds[14], 'squash', 4, 58, 76);
-    populateBed(state.beds[15], 'snappea', 2, 64, 88);
+    const layout = [
+      ['squash', 5], ['squash', 5], ['marigold', 2], ['aubergine', 3], ['sunflower', 4],
+      ['aubergine', 3], ['basil', 2], ['squash', 5], ['squash', 5], ['radish', 1],
+      ['orchid', 3], ['marigold', 2], ['squash', 5], ['squash', 5], ['leek', 2],
+      ['orchid', 2], ['orchid', 3], ['aubergine', 3], ['spinach', 1], ['snappea', 3],
+    ];
+    layout.forEach(([cid, d], i) => populateBed(state.beds[i], cid, d, 68 + (i % 4) * 3, 82 + (i % 3) * 3, { mulched: i % 2 === 0, plantedSeason: 'highsun' }));
 
     moveGardenerToBed(state, 0, true);
     state.lastDaySummary = {
-      completedDay: 18,
-      newDay: 19,
-      seasonName: 'AMBERFALL',
-      dayInSeason: 5,
-      weather: getWeatherForDay(19),
-      seasonChanged: false,
-      prevSeasonName: 'AMBERFALL',
-      grewCount: 9,
-      becameRipe: 4,
-      wiltedCount: 0,
-      frostSaved: 0,
-      deepCarryCount: 5,
-      nitrogenFixed: 2,
-      restedBeds: 0,
-      avgMoisture: 67,
-      avgTilth: 83,
+      completedDay: 18, newDay: 19, seasonName: 'AMBERFALL', dayInSeason: 5,
+      weather: getWeatherForDay(19), seasonChanged: false, prevSeasonName: 'AMBERFALL',
+      grewCount: 12, becameRipe: 6, wiltedCount: 0, frostSaved: 0, deepCarryCount: 7,
+      nitrogenFixed: 2, synergyProtected: 2, restedBeds: 0, avgMoisture: 71, avgTilth: 85,
     };
     state.mode = 'dayend';
     state.time = 3.2;
@@ -243,46 +179,34 @@ export function buildShotPresetState(shotName) {
   }
 
   if (shotName === 'yearend') {
-    // SHOT 4: FROSTWATCH Day 28 — Crisp winter garden with luminous Frostbell Orchids
-    // behind the complete Year-End Almanac Summary (Grade S, 9/10 Feats, instant Restart!).
     const state = createGardenState({ startPlaying: true });
-    state.day = 28;
-    state.gold = 684;
-    state.totalGoldEarned = 1320;
-    state.score = 2180;
-    state.totalHarvests = 46;
-    state.prizeHarvests = 28;
-    state.totalWilts = 1;
+    Object.assign(state, {
+      day: 28, gold: 942, totalGoldEarned: 2180, totalHarvests: 72, prizeHarvests: 46,
+      synergyHarvests: 24, totalOrdersFilled: 11, totalWilts: 0,
+    });
+    state.harvestedSpecies = new Set(CROP_ORDER);
     state.fairCompletedSeasons = ['thaw', 'highsun', 'amberfall', 'frostwatch'];
+    state.orders = createSeasonOrders('frostwatch').map((o) => ({ ...o, filled: true }));
     state.seasonHistory = [
-      { seasonId: 'thaw', name: 'THAW', fairWon: true, wilts: 0, goldAtEnd: 124 },
-      { seasonId: 'highsun', name: 'HIGH SUN', fairWon: true, wilts: 1, goldAtEnd: 278 },
-      { seasonId: 'amberfall', name: 'AMBERFALL', fairWon: true, wilts: 0, goldAtEnd: 462 },
-      { seasonId: 'frostwatch', name: 'FROSTWATCH', fairWon: true, wilts: 0, goldAtEnd: 684 },
+      { seasonId: 'thaw', name: 'THAW', fairWon: true, wilts: 0, goldAtEnd: 218 },
+      { seasonId: 'highsun', name: 'HIGH SUN', fairWon: true, wilts: 0, goldAtEnd: 465 },
+      { seasonId: 'amberfall', name: 'AMBERFALL', fairWon: true, wilts: 0, goldAtEnd: 710 },
+      { seasonId: 'frostwatch', name: 'FROSTWATCH', fairWon: true, wilts: 0, goldAtEnd: 942 },
     ];
     for (const fid of [
-      'first_harvest',
-      'deep_soak',
-      'nitrogen_fixer',
-      'prize_crop',
-      'cross_season',
-      'fair_ribbon',
-      'zero_wilt',
-      'six_species',
-      'wealth_600',
-      'year_steward',
-    ]) {
-      unlockFeat(state, fid);
-    }
-    state.score = 2180;
+      'first_harvest', 'deep_soak', 'nitrogen_fixer', 'companion_synergy',
+      'prize_crop', 'village_orders', 'cross_season', 'fair_ribbon',
+      'zero_wilt', 'twelve_species', 'wealth_1000', 'year_steward',
+    ]) unlockFeat(state, fid);
+    state.score = 3120;
     state.toast = { text: '', timer: 0 };
 
-    for (let i = 0; i < 16; i++) {
-      const cid = i % 3 === 0 ? 'orchid' : i % 3 === 1 ? 'leek' : 'radish';
-      populateBed(state.beds[i], cid, 4, 68, 86, { mulched: true });
+    for (let i = 0; i < 20; i++) {
+      const cid = ['orchid', 'leek', 'spinach', 'radish'][i % 4];
+      populateBed(state.beds[i], cid, 4, 72, 88, { mulched: true });
     }
-    moveGardenerToBed(state, 5, true);
-    finishGame(state, true, 'All 4 canal seasons completed! Plot No. 7 awarded the Grand Canal Steward Ribbon.');
+    moveGardenerToBed(state, 6, true);
+    finishGame(state, true, 'All 4 canal seasons complete! Plot No. 7 awarded the Grand Canal Steward Ribbon.');
     state.time = 4.0;
     return state;
   }

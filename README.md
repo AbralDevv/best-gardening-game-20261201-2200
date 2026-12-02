@@ -6,29 +6,29 @@
 
 An original canal-side heirloom gardening game built for the [Make the best gardening game](https://make.fun/bounty/best-gardening-game-20261201-2200) bounty on [make.fun](https://make.fun).
 
-**6 heirloom crops · 4 canal-side seasons (28 days) · 16 raised terraced beds · soil moisture & tilth carry-over · limited daily rainwater cistern · 4 Day-7 Season Market Fairs · 10 botanical feats.**
+**12 heirloom crops · 20 raised terraced beds · 4 canal-side seasons (28 days) · Companion Synergy (+25% Basil/Marigold aura) · soil moisture & tilth carry-over · Named Village Order Board · Season Goals · 4 Day-7 Market Fairs · 12 botanical feats.**
 
 ## Gameplay & Mechanics
 
-Tend **Emberbrook Plot No. 7** across four named seasons (**Thaw**, **High Sun**, **Amberfall**, **Frostwatch**):
+Tend **Emberbrook Plot No. 7** — a sunlit canal-side meadow garden complete with a stone **Canal Fountain**, **Maren's Market Stall**, **Plot #7 Scarecrow**, **Compost Bin & Wheelbarrow**, white picket rose fence, and terracotta footpath — across four distinct seasons (**Thaw**, **High Sun**, **Amberfall**, **Frostwatch**):
 
-- **Six distinct heirloom crops with different schedules & payoffs:**
-  - **Crimson Radish** (1 day · fast cash · Thaw ×1.6)
-  - **Silver Leek** (2 days · frost-hardy · Frostwatch ×1.7, Thaw ×1.3)
-  - **Saffron Snap-Pea** (3 days · regrows every 2d · fixes nitrogen `+6%` soil tilth/day · Thaw/High Sun ×1.5)
-  - **Ember Tomato** (3 days · thirsty vine · regrows once · High Sun ×1.65)
-  - **Lantern Squash** (5 days · slow heirloom · Amberfall ×1.8 — sow late in High Sun to catch the Autumn surge!)
-  - **Frostbell Orchid** (4 days · frost-hardy rare bloom · Frostwatch ×1.9 + `+25%` Prize Loam bonus)
-- **Water & soil carry-over between days:**
-  - Soil moisture (`0–100%`) persists overnight according to forecasted weather (Bright Sun, Canal Breeze, Soft Rain, Dry Gale, Hoarfrost) and mulch protection (`½` evaporation + frost shield).
-  - Soil tilth (`0–100%`) carries across harvests; rich loam (`≥75%`) awards **Prize-grade** crops (`+25%` gold & score), while Snap-Peas, resting beds, and Compost Mulch restore fertility.
-  - Daily copper watering can capacity (`8` pours + `1` canal cistern pump) forces real watering priorities.
+- **12 distinct heirloom crops across 4 archetypes (Quick · Regrow · Synergy · Jackpot):**
+  - **Quick (1–2d):** Crimson Radish (1d, Thaw ×1.6), Dew Spinach (1d, frost-hardy, gentle on tilth), Silver Leek (2d, Frostwatch ×1.75).
+  - **Companion Synergy (+25% adjacent aura):** Sweet Basil (2d, regrows ×3, grants `+25% BASIL` harvest value to adjacent N/S/E/W beds), Sun Marigold (2d, regrows ×3, grants `+25% BLOOM` value & dry-wilt shield to adjacent beds).
+  - **Regrow Vines & Bushes (3d):** Saffron Snap-Pea (fixes nitrogen `+7%` soil tilth/day, regrows ×3), Ember Tomato (thirsty High Sun ×1.65 vine, regrows ×2), Ruby Berry (Thaw ×1.6 / High Sun ×1.5, regrows ×3), Velvet Aubergine (High Sun ×1.55 / Amberfall ×1.45, regrows ×2).
+  - **Slow Seasonal Jackpots (4–5d):** Sovereign Sunflower (4d, High Sun ×1.75), Lantern Squash (5d, Amberfall ×1.85), Frostbell Orchid (4d, frost-hardy, Frostwatch ×1.95).
+- **Water, soil & companion synergy carry over between days:**
+  - Soil moisture (`0–100%`) persists overnight according to the 7-day forecasted weather (Bright Sun, Canal Breeze, Soft Rain, Dry Gale, Hoarfrost) and Compost Mulch (`½` evaporation + frost shield).
+  - Soil tilth (`0–100%`) carries across harvests; rich loam (`≥75%`) awards **Prize-grade** crops (`+25%` gold & score) that stack with adjacent Basil/Marigold synergy.
+  - Per-bed state labels (`★RIPE!`, `2/3d`, `+25% BASIL`, `+25% BLOOM`, `WATERING 84%`, `DRY!`, `MULCH`, `OPEN`) plus live dual Moisture/Tilth bars make all 20 beds readable at a glance.
+- **Named Village Order Board & Season Goals:**
+  - Deliver seasonal orders for original Emberbrook villagers (**Alderman Calloway**, **Granny Tamsin**, **Miller Finch**, **Baker Rowan**, **Lockkeeper Wren**, **Botanist Vale**) for `+45%` bonus gold, track 4 Season Goals progress bars, win all 4 Day-7 Season Fairs, and unlock all 12 Botanical Feats.
 - **Zero network requests:** 100% vanilla ES modules, Canvas 2D botanical art, and procedural Web Audio sound effects under `game/`.
 
 ## Controls
 
-- **Mouse:** Click beds to tend, click tools/seeds/harvest sell/cistern pump/market/end day directly.
-- **Keyboard:** `WASD` or Arrow keys move bed cursor · `1–6` select seed packets · `W` Copper Watering Can · `H` Brass Shears · `C` Compost Mulch · `E`/`Enter` use active tool · `F` pump cistern · `S` sell harvest basket · `B` Seed Market & Almanac · `Space` End Day · `M` mute · `R` restart.
+- **Mouse:** Click beds to tend, click Canal Fountain to refill, click Maren's Market Stall or `MARKET [B]`, click Village Order `GIVE` buttons, switch 12-crop Seed Satchel filters (`1-6`, `7-12`, `QUICK`, `REGROW`, `SYNERGY`, `JACKPOT`), sell basket, or end day.
+- **Keyboard:** `WASD` or Arrow keys move across all 20 beds · `1–6` select visible seeds · `Tab`/`Q` cycle seed pages/filters · `W` Copper Watering Can · `H` Brass Shears · `C` Compost Mulch · `E`/`Enter` use active tool · `F` Canal Fountain refill · `S` sell harvest basket · `B` Seed Market & Almanac · `Space` End Day · `M` mute · `R` restart.
 
 ## Run Locally & Build Dossier
 
@@ -40,19 +40,20 @@ node serve.ts
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-## Source Structure
+## Source Structure (15 Modular Files)
 
 - `game/index.html` & `game/styles.css` — Static offline page shell & styling
-- `game/src/crops.js` — 6 heirloom crops, schedules, seasonal pricing & growth stages
-- `game/src/seasons.js` — 4 seasons, 28-day weather forecast & Day-7 Market Fair contracts
-- `game/src/soil.js` — Overnight soil moisture & fertility carry-over simulation
-- `game/src/gardenState.js` — Core game state, actions, feats & year-end grading
-- `game/src/plantRenderer.js` — Raised beds & botanical artwork across 5 growth stages + wilted state
-- `game/src/gardenerRenderer.js` — Gardener Maren, copper watering can in hand & particles
-- `game/src/sceneRenderer.js` — Emberbrook Canal, cistern pump, courtyard & depth-sorted beds
-- `game/src/hudRenderer.js` — Season Calendar, Bed Inspector, Seed Inventory, Harvest Basket & ledgers
-- `game/src/input.js` — Keyboard & mouse bindings
-- `game/src/audio.js` — Procedural Web Audio tactile sound synthesis
+- `game/src/crops.js` — 12 heirloom crops, schedules, filter pages, synergy metadata & seasonal pricing
+- `game/src/seasons.js` — 4 seasons, vivid meadow/sky palettes, 28-day weather forecast & Day-7 Fair contracts
+- `game/src/soil.js` — 20 raised terraced beds, orthogonal Companion Synergy & overnight moisture/tilth carry-over
+- `game/src/orders.js` — Named Village Order Board requests & 4-bar Season Goals tracker
+- `game/src/gardenState.js` — Core simulation state, actions, 12 botanical feats & Year-End Almanac grading
+- `game/src/plantRenderer.js` — Raised cedar beds, per-bed state badges & 12 botanical crops across 5 growth stages
+- `game/src/gardenerRenderer.js` — Gardener Maren, copper watering can in hand & tactile particles
+- `game/src/sceneRenderer.js` — Sunlit sky/hills, Emberbrook Canal, picket rose fence, Fountain, Stall, Scarecrow & 20 beds
+- `game/src/hudRenderer.js` — Season Calendar, Bed Inspector, Order Board, Season Goals, 12-Crop Satchel & ledgers
+- `game/src/input.js` — Same-frame keyboard & mouse controls
+- `game/src/audio.js` — Procedural Web Audio sound effects
 - `game/src/shotPresets.js` — Deterministic showcase states for `shots.json`
 - `game/src/main.js` — Main loop & bootstrap
 
